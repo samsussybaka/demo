@@ -1,0 +1,4 @@
+.verify
+.env*
+public
+node_modules

@@ -1,0 +1,19 @@
+{
+  "name": "chichak-storefront",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js",
+    "migrate": "node --env-file-if-exists=.env migrate.js",
+    "build": "node build.js"
+  },
+  "dependencies": {
+    "better-auth": "^1.7.32",
+    "pg": "^8.23.1",
+    "sirv": "^3.0.2",
+    "zod": "^4.6.7"
+  }
+}

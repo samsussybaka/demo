@@ -212,8 +212,7 @@ function openSearch() {
   $('#query').focus()
   searchResults()
 }
-// Customer demo only. Never store this profile in localStorage or send it to the admin API.
-// See CUSTOMER-ACCOUNTS.md for the proposed mobile verification and session contract.
+const accountsEnabled = Boolean(document.querySelector('script[data-accounts]'))
 let customer = null
 const provinces = 'آذربایجان شرقی|آذربایجان غربی|اردبیل|اصفهان|البرز|ایلام|بوشهر|تهران|چهارمحال و بختیاری|خراسان جنوبی|خراسان رضوی|خراسان شمالی|خوزستان|زنجان|سمنان|سیستان و بلوچستان|فارس|قزوین|قم|کردستان|کرمان|کرمانشاه|کهگیلویه و بویراحمد|گلستان|گیلان|لرستان|مازندران|مرکزی|هرمزگان|همدان|یزد'.split('|')
 
@@ -236,7 +235,6 @@ function registrationFields() {
       ${mobileField()}
       ${accountField('homePhone', 'تلفن ثابت', 'type="tel" dir="ltr" autocomplete="home tel" maxlength="24"', { optional: true })}
     </div>
-    ${accountField('email', 'ایمیل', 'type="email" dir="ltr" autocomplete="email" maxlength="254"', { optional: true })}
     <h3>${svg('pin')}نشانی ارسال</h3>
     <div class="ship-row">
       ${accountField('country', 'کشور', 'value="ایران" autocomplete="country-name" maxlength="70"')}
@@ -272,6 +270,9 @@ function validateCustomer(form, data) {
   for (const field of form.querySelectorAll('[required]')) {
     if (!data[field.name]) errors[field.name] = field.labels[0].textContent + ' را وارد کنید.'
   }
+  if (data.email && !form.elements.email.validity.valid) errors.email = 'ایمیل را درست وارد کنید.'
+  if (!form.elements.mobile) return !accountErrors(form, errors)
+  if (data.password.length < 10) errors.password = 'رمز عبور باید دست‌کم ۱۰ نویسه باشد.'
   const phone = (s) => digits(s).replace(/[\s()\-]/g, '')
   data.mobile = phone(data.mobile)
   if (!validPhone(data.mobile) && !/^\+[1-9]\d{7,14}$/.test(data.mobile))
@@ -280,7 +281,6 @@ function validateCustomer(form, data) {
     data.homePhone = phone(data.homePhone)
     if (!/^\+?\d{7,15}$/.test(data.homePhone)) errors.homePhone = 'شماره تلفن ثابت را بررسی کنید.'
   }
-  if (data.email && !form.elements.email.validity.valid) errors.email = 'ایمیل را درست وارد کنید.'
   if (data.country && isIran(data.country)) {
     data.postalCode = postalDigits(data.postalCode)
     if (!validPostalCode(data.postalCode)) errors.postalCode = 'کد پستی باید ۱۰ رقم باشد.'
@@ -298,9 +298,12 @@ function openAccess(intent, values = {}) {
       <button data-access="signup" aria-pressed="${signup}">ثبت‌نام</button>
     </div>
     <form id="customer-form" method="dialog" novalidate>
-      ${signup ? registrationFields() : `<div class="access-welcome"><h3>به چیچک خوش آمدید</h3><p>برای ورود، شماره همراهتان را وارد کنید.</p></div>${mobileField()}`}
-      <p class="access-note">نسخهٔ آزمایشی است. از اطلاعات ساختگی استفاده کنید.</p>
-      <button type="submit" class="btn btn--primary drawer-action">ادامه و تأیید شماره ${svg('left')}</button>
+      ${accountField('email', 'ایمیل', 'type="email" dir="ltr" autocomplete="username" maxlength="254"')}
+      ${accountField('password', signup ? 'رمز عبور (حداقل ۱۰ نویسه)' : 'رمز عبور', 'type="password" dir="ltr" maxlength="128" autocomplete="' + (signup ? 'new-password' : 'current-password') + '"')}
+      ${signup ? registrationFields() : ''}
+      <p class="access-note">نسخهٔ آزمایشی است. از اطلاعات ساختگی و رمز غیرواقعی استفاده کنید.</p>
+      <p class="error" role="alert" id="access-error"></p>
+      <button type="submit" class="btn btn--primary drawer-action">${signup ? 'ثبت‌نام' : 'ورود'} ${svg('left')}</button>
     </form>`)
   const form = $('#customer-form')
   for (const [key, value] of Object.entries(values)) {
@@ -325,47 +328,60 @@ function openAccess(intent, values = {}) {
   for (const button of content.querySelectorAll('[data-access]')) {
     button.addEventListener('click', () => {
       if (button.dataset.access === intent) return
+      form.elements.password.value = ''
       openAccess(button.dataset.access, { ...values, ...Object.fromEntries(new FormData(form)) })
       $('[data-access][aria-pressed=true]').focus({ preventScroll: true })
     })
   }
-  form.addEventListener('submit', (event) => {
+  form.addEventListener('submit', async (event) => {
     event.preventDefault()
-    const data = Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, value.trim()]))
+    const data = Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, key === 'password' ? value : value.trim()]))
     if (!validateCustomer(form, data)) return
-    // Backend handoff: request a challenge for intent + mobile here. Keep the profile
-    // on the client until verification. Handle failures without clearing the form.
-    verifyDemo(intent, data)
+    const error = $('#access-error')
+    const button = form.querySelector('[type=submit]')
+    button.disabled = true
+    error.textContent = ''
+    try {
+      if (accountsEnabled) {
+        await accountRequest(intent, data)
+        await restoreCustomer()
+      } else {
+        customer = { firstName: data.firstName, mobile: data.mobile, email: data.email }
+        updateAccountEntry()
+      }
+      if (form.isConnected) openAccount()
+    } catch (failure) {
+      error.textContent = ({
+        401: 'ایمیل یا رمز عبور درست نیست.',
+        409: 'ثبت‌نام انجام نشد. اگر حساب دارید وارد شوید.',
+        422: 'مشخصات و نشانی را بررسی کنید.',
+        429: 'تعداد تلاش‌ها زیاد است. ۱۵ دقیقه دیگر دوباره تلاش کنید.',
+      })[failure.status] || 'اتصال برقرار نشد. دوباره تلاش کنید.'
+    } finally {
+      button.disabled = false
+    }
   })
 }
 
-function verifyDemo(intent, profile) {
-  // This public example is only for the prototype. Remove BOTH the hint and local
-  // check when connecting the server. Only a verified server session can authorize orders.
-  const example = '1357'
-  show('access', 'تأیید شماره همراه', `
-    <div class="access-welcome"><h3>کد تأیید را وارد کنید</h3>
-      <p>شماره همراه <bdi dir="ltr" id="verify-mobile"></bdi></p></div>
-    <form id="verify-form" method="dialog" novalidate>
-      <p class="access-example">کد آزمایشی <strong>${num(example)}</strong> است. پیامکی ارسال نمی‌شود.</p>
-      ${accountField('code', 'کد تأیید', 'dir="ltr" inputmode="numeric" autocomplete="one-time-code" maxlength="4"')}
-      <button class="btn btn--primary drawer-action" type="submit">${intent === 'signup' ? 'تکمیل ثبت‌نام' : 'ورود به حساب'} ${svg('left')}</button>
-      <button type="button" class="text-action" id="edit-access">ویرایش اطلاعات</button>
-    </form>`)
-  $('#verify-mobile').textContent = profile.mobile
-  $('#edit-access').onclick = () => openAccess(intent, profile)
-  const field = $('#customer-code')
-  field.focus()
-  field.oninput = () => accountErrors(field.form, {})
-  field.form.onsubmit = (event) => {
-    event.preventDefault()
-    if (digits(field.value) !== example) return accountErrors(field.form, { code: 'کد آزمایشی را درست وارد کنید.' })
-    // Keep only the two display values for the temporary greeting.
-    customer = { firstName: profile.firstName, mobile: profile.mobile }
-    updateAccountEntry()
-    openAccount()
-  }
+async function accountRequest(action, data) {
+  const response = await fetch('/api/handler?action=' + action, {
+    method: data ? 'POST' : 'GET',
+    headers: data ? { 'Content-Type': 'application/json' } : {},
+    body: JSON.stringify(data),
+    credentials: 'same-origin',
+    cache: 'no-store',
+    signal: AbortSignal.timeout(20000),
+  })
+  if (!response.ok) throw response
+  return response.json()
 }
+
+async function restoreCustomer() {
+  customer = await accountRequest('profile')
+  updateAccountEntry()
+}
+
+if (accountsEnabled) restoreCustomer().catch(() => {})
 
 function updateAccountEntry() {
   for (const button of document.querySelectorAll('.account-entry button'))
@@ -376,13 +392,26 @@ function openAccount() {
   if (!customer) return openAccess('login')
   show('access', 'حساب من', `
     <div class="access-welcome"><h3 id="customer-greeting"></h3><bdi dir="ltr" id="customer-phone"></bdi></div>
-    <p class="access-note">این حساب آزمایشی است و با بارگذاری دوبارهٔ صفحه پاک می‌شود.</p>
+    <p class="access-note" id="customer-address"></p>
+    <p class="error" role="alert" id="account-error"></p>
     <button class="btn btn--primary drawer-action" data-close>بازگشت به فروشگاه ${svg('left')}</button>
     <button class="text-action" id="customer-logout">خروج از حساب</button>`)
   $('#customer-greeting').textContent = customer.firstName ? customer.firstName + '، خوش آمدید' : 'خوش آمدید'
-  $('#customer-phone').textContent = customer.mobile
-  $('#customer-logout').onclick = () => {
-    // Replace with server logout + session invalidation. Guest carts stay independent.
+  $('#customer-phone').textContent = [customer.email, customer.mobile].filter(Boolean).join(' · ')
+  const destination = $('#customer-address')
+  if (accountsEnabled) {
+    accountRequest('addresses').then(rows => {
+      destination.textContent = rows.map(row => [row.country, row.province, row.city, row.address, row.postalCode].join('، ')).join(' / ')
+    }).catch(() => { destination.textContent = 'دریافت نشانی انجام نشد.' })
+  } else destination.textContent = 'این حساب آزمایشی است و با بارگذاری دوبارهٔ صفحه پاک می‌شود.'
+  $('#customer-logout').onclick = async () => {
+    const error = $('#account-error')
+    try {
+      if (accountsEnabled) await accountRequest('logout', {})
+    } catch {
+      error.textContent = 'خروج انجام نشد. دوباره تلاش کنید.'
+      return
+    }
     customer = null
     updateAccountEntry()
     drawer.close()
