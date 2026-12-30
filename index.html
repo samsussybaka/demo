@@ -27,6 +27,8 @@
 <body>
 <!-- Product, brand orange, cream and cocoa, Lalezar and Vazirmatn for RTL. Photo, nav-mega, company mark, arrow, brand-band, close-type, footer-dark. -->
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="4.25"/><path d="M4 21a8 7 0 0 1 16 0"/></symbol>
+  <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.75"/></symbol>
   <symbol id="bag" viewBox="0 0 24 24"><path d="M5 7h14l1.5 12a2.1 2.1 0 0 1-2 2.5h-13a2.1 2.1 0 0 1-2-2.5L5 7Z"/><path d="M8.5 10V6a3.5 3.5 0 0 1 7 0v4"/></symbol>
   <symbol id="heart" viewBox="0 0 24 24"><path d="M12 21C9 18.6 2 14 2 8.7 2 3.4 8.4 1 12 6c3.6-5 10-2.6 10 2.7C22 14 15 18.6 12 21Z"/></symbol>
   <symbol id="search" viewBox="0 0 24 24"><circle cx="10.6" cy="10.6" r="7.9"/><path d="m16.6 16.6 5 5"/></symbol>
@@ -59,6 +61,11 @@
     <div class="utilities">
       <button class="icon" data-open="search" aria-label="جستجوی محصولات"><svg><use href="#search"/></svg></button>
       <button class="icon" data-open="saved" aria-label="علاقه‌مندی‌ها"><svg><use href="#heart"/></svg></button>
+      <div class="account-entry">
+        <button type="button" data-open="login" aria-haspopup="dialog" aria-label="ورود به حساب یا ثبت‌نام"><svg aria-hidden="true"><use href="#person"/></svg><span>ورود</span></button>
+        <button type="button" data-open="signup" aria-haspopup="dialog">ثبت‌نام</button>
+        <button type="button" data-open="account" aria-haspopup="dialog" hidden><svg aria-hidden="true"><use href="#person"/></svg><span>حساب من</span></button>
+      </div>
       <button class="basket" data-open="cart"><svg aria-hidden="true"><use href="#bag"/></svg><span>سبد خرید</span><b id="count">۰</b></button>
     </div>
     <button class="nav__toggle" type="button" aria-expanded="false" aria-label="منو"><svg viewBox="0 0 24 24"><path d="M2 5h20M2 12h20M2 19h20"/></svg></button>

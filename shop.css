@@ -1546,3 +1546,223 @@ main > #gifts {
   color: #ffe3c9;
   font-weight: 600;
 }
+
+/* Customer access uses the same drawer, type and controls as guest checkout. */
+.account-entry {
+  display: flex;
+  align-items: center;
+  border: 1px solid #dcbfa8;
+  border-radius: var(--r-btn);
+  margin-inline-start: 6px;
+  flex: none;
+}
+.account-entry button:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  justify-content: center;
+  min-height: 46px;
+  padding-inline: 14px;
+  border-radius: var(--r-btn);
+  font-size: 15px;
+  font-weight: 650;
+  white-space: nowrap;
+  transition: color .18s, background .18s;
+}
+.account-entry svg {
+  width: 20px;
+}
+.account-entry [data-open="signup"] {
+  position: relative;
+}
+.account-entry [data-open="signup"]::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  width: 1px;
+  height: 16px;
+  background: #dcbfa8;
+}
+.account-entry button:hover {
+  background: #fff0dc;
+  color: #a53a00;
+}
+.account-entry + .basket {
+  margin-inline-start: 4px;
+  white-space: nowrap;
+  flex: none;
+}
+@media (min-width: 1024px) and (max-width: 1300px) {
+  .nav__bar { gap: 18px; }
+  .nav__links { gap: 2px; }
+  .nav .nav__link { padding-inline: 6px; }
+  .utilities { gap: 2px; }
+  .account-entry button:not([hidden]) { padding-inline: 11px; }
+}
+@media (min-width: 701px) and (max-width: 760px), (min-width: 1024px) and (max-width: 1110px) {
+  .basket { padding-inline: 12px; gap: 6px; }
+  .nav__bar { gap: 12px; }
+  .utilities { gap: 2px; }
+}
+@media (max-width: 510px) {
+  .account-entry {
+    border: 0;
+    margin: 0;
+  }
+  .account-entry button:not([hidden]) {
+    padding: 0;
+    width: 44px;
+    min-height: 44px;
+  }
+  .account-entry button[data-open="signup"]:not([hidden]) { display: none; }
+  .account-entry span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .account-entry svg { width: 23px; }
+}
+@media (max-width: 350px) {
+  .nav__logo img { width: 64px; }
+  .account-entry + .basket { padding-inline: 5px; margin: 0; gap: 3px; }
+}
+#drawer.customer-drawer {
+  width: min(510px, 100%);
+}
+.customer-drawer .drawer-header {
+  padding-block: 12px;
+}
+.customer-drawer #content {
+  padding: 18px clamp(18px, 5vw, 28px) calc(28px + env(safe-area-inset-bottom));
+}
+.access-switch {
+  display: flex;
+  background: #f5e7d8;
+  border-radius: 999px;
+  padding: 4px;
+  margin-bottom: 20px;
+}
+.access-switch button {
+  flex: 1;
+  min-height: 44px;
+  border-radius: 999px;
+  font-weight: 700;
+  transition: background .2s, color .2s;
+}
+.access-switch button:hover { color: #a23a03; }
+.access-switch [aria-pressed=true] {
+  background: var(--choc);
+  color: white;
+}
+.access-switch [aria-pressed=true]:hover { color: var(--p-bg); }
+.customer-drawer h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 16px 0 10px;
+  font: 730 17px/1.6 var(--font-text);
+  overflow-wrap: anywhere;
+}
+.customer-drawer h3 svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: #c64400;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+#customer-form h3:not(:first-child) {
+  border-top: 1px solid #eddcca;
+  padding-top: 15px;
+}
+#drawer.customer-drawer .field {
+  align-content: start;
+  font-size: 14px;
+}
+#drawer.customer-drawer .field small {
+  color: var(--p-muted);
+  font-size: 12px;
+  font-weight: 450;
+}
+#drawer.customer-drawer .field :is(input,textarea) {
+  min-width: 0;
+  min-height: 46px;
+  height: 46px;
+  padding: 10px 12px;
+  scroll-margin-block: 88px 24px;
+}
+#drawer.customer-drawer .field textarea { height: 74px; }
+#drawer.customer-drawer input::placeholder { direction: rtl; text-align: right; }
+#drawer.customer-drawer :is(input,textarea):focus {
+  outline: 0;
+  border-color: #bf4700;
+  box-shadow: 0 0 0 3px #ff720d25;
+}
+.access-welcome {
+  padding: 26px 18px;
+  border-radius: 18px;
+  margin-bottom: 20px;
+  background: var(--p-bg);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 122px;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  padding-inline-end: 39%;
+}
+/* Keep the chocolate out of the text column when a long name wraps. */
+.access-welcome::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 auto 0 0;
+  width: 38%;
+  background: url(media/small/hero.webp) left bottom / auto 122px no-repeat;
+}
+.access-welcome h3 {
+  font: 400 26px/1.45 var(--font-display);
+  margin: 0 0 4px;
+}
+.access-welcome p, .access-note, .access-example {
+  font-size: 14px;
+  line-height: 1.85;
+  color: var(--p-muted);
+}
+.access-example { margin-bottom: 18px; }
+.access-example strong { color: var(--choc); font-size: 20px; margin-inline: 3px; }
+#drawer #customer-code {
+  text-align: center;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: .36em;
+}
+.customer-drawer .drawer-action { margin-top: 14px; }
+@media (max-width: 460px) {
+  .access-welcome {
+    padding: 18px 14px;
+    padding-inline-end: 34%;
+  }
+  .access-welcome::before { width: 33%; background-position: -50px bottom; }
+  .access-welcome h3 { font-size: 23px; }
+  .customer-drawer .drawer-header { padding: 10px 18px; }
+  .customer-drawer .ship-row { gap: 10px; }
+}
+@media (max-width: 355px) {
+  .customer-drawer .ship-row { grid-template-columns: 1fr; gap: 0; }
+  .access-welcome { padding: 16px; }
+  .access-welcome::before { display: none; }
+}
+/* Keep the confirmation action visible on common phone heights without reducing touch targets. */
+@media (min-width: 356px) and (max-height: 889px) {
+  .customer-drawer:has([data-access="signup"][aria-pressed=true]) #content { padding-block-start: 12px; }
+  .access-switch:has([data-access="signup"][aria-pressed=true]) { margin-bottom: 12px; }
+  #customer-form > h3 { margin: 10px 0 6px; }
+  #customer-form h3:not(:first-child) { padding-top: 10px; }
+  #drawer #customer-form .field { margin-bottom: 8px; }
+  #drawer #customer-form .field textarea { height: 66px; }
+  #customer-form .drawer-action { margin-top: 10px; }
+}

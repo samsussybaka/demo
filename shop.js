@@ -128,6 +128,7 @@ function line(p, extra = '') {
 function show(next, title, html) {
   if ($('.nav.is-open')) $('.nav__toggle').click()
   mode = next
+  drawer.classList.toggle('customer-drawer', next === 'access')
   $('#drawer-title').textContent = title
   content.innerHTML = html
   if (!drawer.open) drawer.showModal()
@@ -211,6 +212,190 @@ function openSearch() {
   $('#query').focus()
   searchResults()
 }
+// Customer demo only. Never store this profile in localStorage or send it to the admin API.
+// See CUSTOMER-ACCOUNTS.md for the proposed mobile verification and session contract.
+let customer = null
+const provinces = 'آذربایجان شرقی|آذربایجان غربی|اردبیل|اصفهان|البرز|ایلام|بوشهر|تهران|چهارمحال و بختیاری|خراسان جنوبی|خراسان رضوی|خراسان شمالی|خوزستان|زنجان|سمنان|سیستان و بلوچستان|فارس|قزوین|قم|کردستان|کرمان|کرمانشاه|کهگیلویه و بویراحمد|گلستان|گیلان|لرستان|مازندران|مرکزی|هرمزگان|همدان|یزد'.split('|')
+
+// Only static field definitions go into HTML. User input stays in form controls or textContent.
+function accountField(key, label, attrs, { optional = false, multiline = false } = {}) {
+  const id = 'customer-' + key
+  const props = `id="${id}" name="${key}" aria-describedby="${id}-err" ${optional ? '' : 'required'} ${attrs}`
+  return `<div class="field"><label for="${id}">${label}${optional ? ' <small>(اختیاری)</small>' : ''}</label>
+    ${multiline ? `<textarea ${props}></textarea>` : `<input ${props}>`}
+    <span class="error" id="${id}-err"></span></div>`
+}
+
+function registrationFields() {
+  return `<h3>${svg('person')}مشخصات فردی</h3>
+    <div class="ship-row">
+      ${accountField('firstName', 'نام', 'autocomplete="given-name" maxlength="40"')}
+      ${accountField('lastName', 'نام خانوادگی', 'autocomplete="family-name" maxlength="40"')}
+    </div>
+    <div class="ship-row">
+      ${mobileField()}
+      ${accountField('homePhone', 'تلفن ثابت', 'type="tel" dir="ltr" autocomplete="home tel" maxlength="24"', { optional: true })}
+    </div>
+    ${accountField('email', 'ایمیل', 'type="email" dir="ltr" autocomplete="email" maxlength="254"', { optional: true })}
+    <h3>${svg('pin')}نشانی ارسال</h3>
+    <div class="ship-row">
+      ${accountField('country', 'کشور', 'value="ایران" autocomplete="country-name" maxlength="70"')}
+      ${accountField('province', 'استان', 'list="provinces" autocomplete="address-level1" maxlength="70"')}
+      <datalist id="provinces">${provinces.map((name) => `<option value="${name}"></option>`).join('')}</datalist>
+    </div>
+    <div class="ship-row">
+      ${accountField('city', 'شهر', 'autocomplete="address-level2" maxlength="70"')}
+      ${accountField('postalCode', 'کد پستی', 'autocomplete="postal-code" dir="ltr" inputmode="numeric" maxlength="20" placeholder="۱۰ رقم"')}
+    </div>
+    ${accountField('address', 'نشانی کامل', 'autocomplete="street-address" rows="2" maxlength="350" placeholder="خیابان، کوچه، پلاک و واحد"', { multiline: true })}`
+}
+
+function mobileField() {
+  return accountField('mobile', 'شماره همراه', 'type="tel" dir="ltr" autocomplete="mobile tel" maxlength="24"')
+}
+
+function accountErrors(form, errors) {
+  for (const field of form.querySelectorAll('[name]')) {
+    const message = errors[field.name] || ''
+    field.setAttribute('aria-invalid', Boolean(message))
+    $('#' + field.id + '-err').textContent = message
+  }
+  const first = form.querySelector('[aria-invalid=true]')
+  first?.focus()
+  return Boolean(first)
+}
+
+const isIran = (country) => ['ایران', 'iran', 'ir'].includes(normalize(country).toLowerCase())
+
+function validateCustomer(form, data) {
+  const errors = {}
+  for (const field of form.querySelectorAll('[required]')) {
+    if (!data[field.name]) errors[field.name] = field.labels[0].textContent + ' را وارد کنید.'
+  }
+  const phone = (s) => digits(s).replace(/[\s()\-]/g, '')
+  data.mobile = phone(data.mobile)
+  if (!validPhone(data.mobile) && !/^\+[1-9]\d{7,14}$/.test(data.mobile))
+    errors.mobile = 'شماره همراه را با ۰۹ یا کد کشور وارد کنید.'
+  if (data.homePhone) {
+    data.homePhone = phone(data.homePhone)
+    if (!/^\+?\d{7,15}$/.test(data.homePhone)) errors.homePhone = 'شماره تلفن ثابت را بررسی کنید.'
+  }
+  if (data.email && !form.elements.email.validity.valid) errors.email = 'ایمیل را درست وارد کنید.'
+  if (data.country && isIran(data.country)) {
+    data.postalCode = postalDigits(data.postalCode)
+    if (!validPostalCode(data.postalCode)) errors.postalCode = 'کد پستی باید ۱۰ رقم باشد.'
+  }
+  if (data.address && data.address.length < 5) errors.address = 'نشانی کامل را وارد کنید.'
+  return !accountErrors(form, errors)
+}
+
+function openAccess(intent, values = {}) {
+  if (customer) return openAccount()
+  const signup = intent === 'signup'
+  show('access', 'حساب کاربری', `
+    <div class="access-switch" role="group" aria-label="ورود یا ثبت‌نام">
+      <button data-access="login" aria-pressed="${!signup}">ورود</button>
+      <button data-access="signup" aria-pressed="${signup}">ثبت‌نام</button>
+    </div>
+    <form id="customer-form" method="dialog" novalidate>
+      ${signup ? registrationFields() : `<div class="access-welcome"><h3>به چیچک خوش آمدید</h3><p>برای ورود، شماره همراهتان را وارد کنید.</p></div>${mobileField()}`}
+      <p class="access-note">نسخهٔ آزمایشی است. از اطلاعات ساختگی استفاده کنید.</p>
+      <button type="submit" class="btn btn--primary drawer-action">ادامه و تأیید شماره ${svg('left')}</button>
+    </form>`)
+  const form = $('#customer-form')
+  for (const [key, value] of Object.entries(values)) {
+    const input = form.elements.namedItem(key)
+    if (input) input.value = value
+  }
+  const updateCountry = () => {
+    const iran = isIran(form.elements.country.value)
+    form.elements.postalCode.removeAttribute('aria-invalid')
+    $('#customer-postalCode-err').textContent = ''
+    form.elements.postalCode.inputMode = iran ? 'numeric' : 'text'
+    form.elements.postalCode.placeholder = iran ? '۱۰ رقم' : ''
+    if (iran) form.elements.province.setAttribute('list', 'provinces')
+    else form.elements.province.removeAttribute('list')
+  }
+  if (signup) updateCountry()
+  form.addEventListener('input', ({ target }) => {
+    if (target.name === 'country') updateCountry()
+    target.removeAttribute('aria-invalid')
+    $('#' + target.id + '-err').textContent = ''
+  })
+  for (const button of content.querySelectorAll('[data-access]')) {
+    button.addEventListener('click', () => {
+      if (button.dataset.access === intent) return
+      openAccess(button.dataset.access, { ...values, ...Object.fromEntries(new FormData(form)) })
+      $('[data-access][aria-pressed=true]').focus({ preventScroll: true })
+    })
+  }
+  form.addEventListener('submit', (event) => {
+    event.preventDefault()
+    const data = Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, value.trim()]))
+    if (!validateCustomer(form, data)) return
+    // Backend handoff: request a challenge for intent + mobile here. Keep the profile
+    // on the client until verification. Handle failures without clearing the form.
+    verifyDemo(intent, data)
+  })
+}
+
+function verifyDemo(intent, profile) {
+  // This public example is only for the prototype. Remove BOTH the hint and local
+  // check when connecting the server. Only a verified server session can authorize orders.
+  const example = '1357'
+  show('access', 'تأیید شماره همراه', `
+    <div class="access-welcome"><h3>کد تأیید را وارد کنید</h3>
+      <p>شماره همراه <bdi dir="ltr" id="verify-mobile"></bdi></p></div>
+    <form id="verify-form" method="dialog" novalidate>
+      <p class="access-example">کد آزمایشی <strong>${num(example)}</strong> است. پیامکی ارسال نمی‌شود.</p>
+      ${accountField('code', 'کد تأیید', 'dir="ltr" inputmode="numeric" autocomplete="one-time-code" maxlength="4"')}
+      <button class="btn btn--primary drawer-action" type="submit">${intent === 'signup' ? 'تکمیل ثبت‌نام' : 'ورود به حساب'} ${svg('left')}</button>
+      <button type="button" class="text-action" id="edit-access">ویرایش اطلاعات</button>
+    </form>`)
+  $('#verify-mobile').textContent = profile.mobile
+  $('#edit-access').onclick = () => openAccess(intent, profile)
+  const field = $('#customer-code')
+  field.focus()
+  field.oninput = () => accountErrors(field.form, {})
+  field.form.onsubmit = (event) => {
+    event.preventDefault()
+    if (digits(field.value) !== example) return accountErrors(field.form, { code: 'کد آزمایشی را درست وارد کنید.' })
+    // Keep only the two display values for the temporary greeting.
+    customer = { firstName: profile.firstName, mobile: profile.mobile }
+    updateAccountEntry()
+    openAccount()
+  }
+}
+
+function updateAccountEntry() {
+  for (const button of document.querySelectorAll('.account-entry button'))
+    button.hidden = (button.dataset.open === 'account') !== Boolean(customer)
+}
+
+function openAccount() {
+  if (!customer) return openAccess('login')
+  show('access', 'حساب من', `
+    <div class="access-welcome"><h3 id="customer-greeting"></h3><bdi dir="ltr" id="customer-phone"></bdi></div>
+    <p class="access-note">این حساب آزمایشی است و با بارگذاری دوبارهٔ صفحه پاک می‌شود.</p>
+    <button class="btn btn--primary drawer-action" data-close>بازگشت به فروشگاه ${svg('left')}</button>
+    <button class="text-action" id="customer-logout">خروج از حساب</button>`)
+  $('#customer-greeting').textContent = customer.firstName ? customer.firstName + '، خوش آمدید' : 'خوش آمدید'
+  $('#customer-phone').textContent = customer.mobile
+  $('#customer-logout').onclick = () => {
+    // Replace with server logout + session invalidation. Guest carts stay independent.
+    customer = null
+    updateAccountEntry()
+    drawer.close()
+    $('[data-open="login"]').focus()
+  }
+}
+
+drawer.addEventListener('close', () => {
+  if (mode !== 'access' || drawer.open) return
+  content.replaceChildren()
+  if (customer) $('[data-open="account"]').focus({ preventScroll: true })
+})
+
 let draft = {}
 let pending = null
 const sample = {
@@ -429,6 +614,8 @@ document.addEventListener('click', (e) => {
   if (d.close !== undefined) return drawer.close()
   if (d.open === 'cart' && drawer.open && mode === 'checkout')
     draft = Object.fromEntries(new FormData($('#order')))
+  if (d.open === 'login' || d.open === 'signup') return openAccess(d.open)
+  if (d.open === 'account') return openAccount()
   if (d.open) return { cart: openCart, search: openSearch, saved: openSaved, checkout }[d.open]()
   if (d.product) return detail(d.product)
   const source = target.closest('.product-grid')
